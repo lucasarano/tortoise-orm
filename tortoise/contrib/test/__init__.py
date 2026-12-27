@@ -37,6 +37,7 @@ from tortoise.context import TortoiseContext, tortoise_test_context
 from tortoise.fields.relational import ForeignKeyFieldInstance, ManyToManyFieldInstance
 
 if TYPE_CHECKING:
+    from tortoise.backends.base.client import BaseDBAsyncClient
     from tortoise.models import Model
 
 T = TypeVar("T")
@@ -96,7 +97,7 @@ async def truncate_all_models() -> None:
     # and through tables with db_constraint=False have no foreign keys at all
     model_tables = {model._meta.db_table for model in models}
     through_tables = {
-        field.through: model._meta.db
+        (field.through, field.through_schema): model._meta.db
         for model in models
         for field in model._meta.fields_map.values()
         if isinstance(field, ManyToManyFieldInstance)
@@ -107,7 +108,11 @@ async def truncate_all_models() -> None:
     if dialect == "postgres":
         # PostgreSQL supports TRUNCATE with CASCADE — single statement, fast
         tables = ", ".join(
-            f'"{table}"' for table in [*(m._meta.db_table for m in models), *through_tables]
+            _qualified_table_name(db, table, schema)
+            for table, schema in [
+                *((m._meta.db_table, m._meta.schema) for m in models),
+                *through_tables,
+            ]
         )
         await db.execute_script(f"TRUNCATE {tables} CASCADE")
     else:
@@ -121,21 +126,27 @@ async def truncate_all_models() -> None:
             await db.execute_script("PRAGMA foreign_keys = OFF")
 
         try:
-            for table, table_db in through_tables.items():
-                quote_char = table_db.query_class.SQL_CONTEXT.quote_char
+            for (table, schema), table_db in through_tables.items():
                 await table_db.execute_script(
-                    f"DELETE FROM {quote_char}{table}{quote_char}"  # nosec
+                    f"DELETE FROM {_qualified_table_name(table_db, table, schema)}"  # nosec
                 )
             for model in sorted_models:
-                quote_char = model._meta.db.query_class.SQL_CONTEXT.quote_char
-                await model._meta.db.execute_script(
-                    f"DELETE FROM {quote_char}{model._meta.db_table}{quote_char}"  # nosec
-                )
+                model_db = model._meta.db
+                table = _qualified_table_name(model_db, model._meta.db_table, model._meta.schema)
+                await model_db.execute_script(f"DELETE FROM {table}")  # nosec
         finally:
             if dialect == "mysql":
                 await db.execute_script("SET FOREIGN_KEY_CHECKS = 1")
             elif dialect == "sqlite":
                 await db.execute_script("PRAGMA foreign_keys = ON")
+
+
+def _qualified_table_name(db: BaseDBAsyncClient, table: str, schema: str | None) -> str:
+    """Name a table the way ``generate_schemas()`` and migrations create it.
+
+    That is in its ``Meta.schema`` if one is set, except on SQLite, which ignores it.
+    """
+    return db.schema_generator(db)._qualify_table_name(table, schema)
 
 
 def _topological_sort_models(models: list[type[Model]]) -> list[type[Model]]:

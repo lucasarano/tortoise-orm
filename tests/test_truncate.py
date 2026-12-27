@@ -11,10 +11,11 @@ import pytest_asyncio
 from pypika_tortoise import Table
 from pypika_tortoise.functions import Count
 
+from tests.schema.models_schema_qualified import SchemaCategory, SchemaProduct, SchemaTag
 from tests.testmodels import Employee, Event, MinRelation, Reporter, Team, Tournament
 from tortoise import Tortoise, fields
 from tortoise.context import tortoise_test_context
-from tortoise.contrib.test import _topological_sort_models, truncate_all_models
+from tortoise.contrib.test import _topological_sort_models, requireCapability, truncate_all_models
 from tortoise.models import Model
 
 
@@ -46,9 +47,20 @@ async def db_no_constraint():
         yield ctx
 
 
-async def _count_rows(model: type[Model], table: str) -> int:
+@pytest_asyncio.fixture
+async def db_schema_qualified():
+    db_url = os.getenv("TORTOISE_TEST_DB", "sqlite://:memory:")
+    async with tortoise_test_context(
+        modules=["tests.schema.models_schema_qualified"],
+        db_url=db_url,
+        connection_label="models",
+    ) as ctx:
+        yield ctx
+
+
+async def _count_rows(model: type[Model], table: str, schema: str | None = None) -> int:
     conn = model._meta.db
-    query = conn.query_class.from_(Table(table)).select(Count("*").as_("count"))
+    query = conn.query_class.from_(Table(table, schema=schema)).select(Count("*").as_("count"))
     rows = await conn.execute_query_dict(query.get_sql())
     return rows[0]["count"]
 
@@ -180,6 +192,22 @@ async def test_truncate_clears_m2m_through_tables_without_constraint(db_no_const
     await truncate_all_models()
 
     assert await _count_rows(NoConstraintPost, "trunc_post_tag") == 0
+
+
+@requireCapability(dialect="postgres")
+@pytest.mark.asyncio
+async def test_truncate_schema_qualified_tables(db_schema_qualified):
+    """Tables of models with Meta.schema are emptied in that schema."""
+    category = await SchemaCategory.create(name="C1")
+    product = await SchemaProduct.create(name="P1", category=category)
+    await product.tags.add(await SchemaTag.create(label="T1"))
+
+    await truncate_all_models()
+
+    assert await SchemaCategory.all().count() == 0
+    assert await SchemaProduct.all().count() == 0
+    assert await SchemaTag.all().count() == 0
+    assert await _count_rows(SchemaProduct, "product_tags", schema="custom") == 0
 
 
 @pytest.mark.asyncio

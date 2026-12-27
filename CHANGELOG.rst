@@ -12,6 +12,7 @@ Unreleased
 
 Fixed
 ^^^^^
+- ``truncate_all_models()`` now empties the tables of models with ``Meta.schema`` in that schema. On PostgreSQL it used to fail with ``relation ... does not exist`` and leave every table as it was.
 - Keep custom ``Prefetch`` lists independent when cloning querysets. (#2373)
 - Set ``Prefetch`` ``to_attr`` to ``None`` when every forward relation is null. (#2375)
 - Run configured ``UUIDField`` validators before writing values. (#2408)
