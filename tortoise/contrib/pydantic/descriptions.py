@@ -149,7 +149,7 @@ class PydanticMetaData:
         default_include: tuple[str, ...] = tuple(get_param_from_meta_override("include"))
         default_exclude: tuple[str, ...] = tuple(get_param_from_meta_override("exclude"))
         default_computed: tuple[str, ...] = tuple(get_param_from_meta_override("computed"))
-        default_config: ConfigDict | None = self.model_config
+        default_config: ConfigDict | None = get_param_from_meta_override("model_config")
 
         backward_relations: bool = bool(get_param_from_meta_override("backward_relations"))
 

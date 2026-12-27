@@ -1544,6 +1544,49 @@ def test_config_classes_merge_all_configs(db_simple):
     )
 
 
+def test_override_meta_pydantic_config_by_meta_override(db_simple):
+    class AllowExtra:
+        model_config = ConfigDict(extra="allow")
+
+    class MinLength:
+        model_config = ConfigDict(str_min_length=3)
+
+    AllowModel = pydantic_model_creator(Tournament, meta_override=AllowExtra)
+    MinLengthModel = pydantic_model_creator(Tournament, meta_override=MinLength)
+    data = {"id": 1, "name": "ab", "created": "2020-01-01T00:00:00", "events": []}
+
+    assert AllowModel.model_config["extra"] == "allow"
+    assert AllowModel(**data, unknown=1).model_extra == {"unknown": 1}
+    # Overrides that differ only in their config must not share a cached model
+    assert MinLengthModel is not AllowModel
+    with pytest.raises(ValidationError):
+        MinLengthModel(**data)
+
+
+def test_meta_override_model_config_replaces_class_config(db_simple):
+    class OnlyExclude:
+        exclude = ("full_address",)
+
+    class SameConfig(CamelCaseAliasPerson.PydanticMeta):
+        exclude = ("full_address",)
+
+    class NoConfig:
+        exclude = ("full_address",)
+        model_config = None
+
+    OnlyExcludeModel = pydantic_model_creator(CamelCaseAliasPerson, meta_override=OnlyExclude)
+    SameConfigModel = pydantic_model_creator(CamelCaseAliasPerson, meta_override=SameConfig)
+    NoConfigModel = pydantic_model_creator(CamelCaseAliasPerson, meta_override=NoConfig)
+
+    assert OnlyExcludeModel.model_config["title"] == "My custom title"
+    # Overriding with the model's own config gives the same model, under the same name
+    assert SameConfigModel is OnlyExcludeModel
+    # model_config = None drops the model's own config, so the cached model must not be reused
+    assert NoConfigModel is not OnlyExcludeModel
+    assert NoConfigModel.model_config["title"] == "CamelCaseAliasPerson"
+    assert NoConfigModel.model_config["extra"] == "forbid"
+
+
 def test_exclude_readonly(db_simple):
     ModelPydantic = pydantic_model_creator(Event, exclude_readonly=True)
 

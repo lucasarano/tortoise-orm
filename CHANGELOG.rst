@@ -12,6 +12,7 @@ Unreleased
 
 Fixed
 ^^^^^
+- ``pydantic_model_creator()`` applies the ``model_config`` of ``meta_override`` again, in place of the model's own ``PydanticMeta.model_config`` like the other ``meta_override`` options; it was ignored since 0.22.0. Overrides that differ only in ``model_config`` no longer share a cached model.
 - Run configured ``UUIDField`` validators before writing values. (#2408)
 - Reject explicitly empty ``TSVectorField`` weights when source fields are present, before SQL generation can raise ``IndexError``. (#2416)
 - SQLite migrations making a nullable field required now store ``default`` values as an insert would, instead of writing wrong values or failing on date, enum, UUID, JSON, callable and quoted defaults. (#2503)

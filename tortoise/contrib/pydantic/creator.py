@@ -232,8 +232,11 @@ class PydanticModelCreator:
             meta_from_class = PydanticMetaData.from_pydantic_meta(meta)
         else:  # default
             meta_from_class = PydanticMetaData()
+        class_model_config = meta_from_class.model_config
         if meta_override:
             meta_from_class = meta_from_class.construct_pydantic_meta(meta_override)
+        # meta_override can replace the class's model_config, which the cache key must reflect
+        self._overrides_model_config: bool = meta_from_class.model_config != class_model_config
         self._has_explicit_max_recursion: bool = bool(
             (meta is not None and hasattr(meta, "max_recursion"))
             or (meta_override is not None and hasattr(meta_override, "max_recursion"))
@@ -297,6 +300,8 @@ class PydanticModelCreator:
                 hashval += (
                     f";{self._call_model_config};{sorted(self._validators or {})};{self._module}"
                 )
+            if self._overrides_model_config:
+                hashval += f";{self.meta.model_config}"
             self.__hash = b32encode(sha3_224(hashval.encode()).digest()).decode().lower()[:6]
         return self.__hash
 
