@@ -49,6 +49,26 @@ async def test_json_in(json_obj):
 
 @test.requireCapability(dialect="postgres")
 @pytest.mark.asyncio
+async def test_json_in_numbers_and_dates(json_obj):
+    assert await get_by_data_filter(json_obj, int_val__in=[123, 456]) == json_obj
+    assert await get_by_data_filter(json_obj, float_val__in=(Decimal("123.1"),)) == json_obj
+    assert await get_by_data_filter(json_obj, nested__int_val__in={456}) == json_obj
+    assert await get_by_data_filter(json_obj, int_list__0__in=[1, 2]) == json_obj
+    assert await get_by_data_filter(json_obj, int_val__not_in=[1, 2]) == json_obj
+    date_val = datetime(1970, 1, 1, 12, 36, 59, 123456)
+    assert await get_by_data_filter(json_obj, date_val__in=[date_val]) == json_obj
+    assert await get_by_data_filter(json_obj, date_val__not_in=[datetime(2000, 1, 1)]) == json_obj
+
+    with pytest.raises(DoesNotExist):
+        await get_by_data_filter(json_obj, int_val__in=[1, 2])
+    with pytest.raises(DoesNotExist):
+        await get_by_data_filter(json_obj, int_val__not_in=[123])
+    with pytest.raises(DoesNotExist):
+        await get_by_data_filter(json_obj, date_val__not_in=[date_val])
+
+
+@test.requireCapability(dialect="postgres")
+@pytest.mark.asyncio
 async def test_json_defaults(json_obj):
     assert await get_by_data_filter(json_obj, val__not="word2") == json_obj
     assert await get_by_data_filter(json_obj, val__isnull=False) == json_obj

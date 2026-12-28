@@ -79,6 +79,12 @@ def _create_json_criterion(
     key_parts: list[str | int], field_term: Term, operator_: Callable, value: Any
 ):
     criteria: tuple[Term, str] = resolve_field_json_path(field_term, key_parts), value
+    # The cast for __in and __not_in follows the type of the items, as for a single value
+    values = (
+        value
+        if operator_ in (is_in, not_in) and isinstance(value, (list, tuple, set, frozenset))
+        else [value]
+    )
 
     if operator_ in [
         extract_day_equal,
@@ -90,7 +96,7 @@ def _create_json_criterion(
         extract_second_equal,
         extract_week_equal,
         extract_year_equal,
-    ] or isinstance(value, (date, datetime)):
+    ] or (values and all(isinstance(v, (date, datetime)) for v in values)):
         criteria = Cast(criteria[0], "timestamp"), criteria[1]
     elif operator_ in [
         operator.gt,
@@ -98,7 +104,7 @@ def _create_json_criterion(
         operator.lt,
         operator.le,
         between_and,
-    ] or type(value) in (int, float, Decimal):
+    ] or (values and all(type(v) in (int, float, Decimal) for v in values)):
         criteria = Cast(criteria[0], "numeric"), criteria[1]
 
     return operator_(*criteria)
