@@ -115,5 +115,4 @@ def register_tortoise(
             await Tortoise.close_connections()
 
         logger.setLevel(logging.DEBUG)
-        loop = asyncio.get_event_loop()
-        loop.run_until_complete(inner())
+        asyncio.run(inner())
