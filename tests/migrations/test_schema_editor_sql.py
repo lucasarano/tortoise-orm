@@ -198,6 +198,56 @@ async def test_add_index_generates_gin_tsvector_sql() -> None:
     ) == client.executed[0]
 
 
+class IndexedAuthor(Model):
+    id = fields.IntField(pk=True)
+
+    class Meta:
+        table = "indexed_author"
+        app = "models"
+
+
+class IndexedPost(Model):
+    id = fields.IntField(pk=True)
+    author: fields.ForeignKeyRelation[IndexedAuthor] = fields.ForeignKeyField(
+        "models.IndexedAuthor", related_name="posts"
+    )
+    title = fields.CharField(max_length=100, source_field="title_col")
+
+    class Meta:
+        table = "indexed_post"
+        app = "models"
+        indexes = [Index(fields=("author", "title"))]
+
+
+@pytest.mark.asyncio
+async def test_index_fields_use_column_names() -> None:
+    """Index(fields=...) takes field names; the SQL must use their columns."""
+    init_apps(IndexedAuthor, IndexedPost)
+    index = cast(Index, IndexedPost._meta.indexes[0])
+
+    client = FakeClient("sql")
+    editor = TestSchemaEditor(client)
+    name = editor._generate_index_name("idx", IndexedPost, ["author", "title"])
+    expected = f'CREATE INDEX "{name}" ON "indexed_post" ("author_id", "title_col");'
+
+    await editor.create_model(IndexedPost)
+    assert expected in client.executed[0]
+
+    client.executed.clear()
+    await editor.add_index(IndexedPost, index)
+    assert client.executed == [expected]
+
+    generator = BaseSchemaGenerator(FakeClient("sql"))
+    sql = generator._get_table_sql(IndexedPost, safe=False)["table_creation_string"]
+    assert expected in sql
+
+    mysql_client = FakeClient("mysql")
+    await MySQLSchemaEditor(mysql_client).add_index(IndexedPost, index)
+    assert mysql_client.executed == [
+        f"CREATE INDEX `{name}` ON `indexed_post` (`author_id`, `title_col`);"
+    ]
+
+
 @pytest.mark.asyncio
 async def test_alter_generated_field_raises() -> None:
     class OldSearchDocument(Model):

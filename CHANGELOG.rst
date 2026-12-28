@@ -12,6 +12,7 @@ Unreleased
 
 Fixed
 ^^^^^
+- ``Index(fields=...)`` in ``Meta.indexes`` now builds the index on the columns of the named fields, as tuple indexes already did, in ``generate_schemas()`` and migrations. A foreign key such as ``author`` or a field with ``source_field`` used to make PostgreSQL and MySQL fail with an unknown column, and gave SQLite an index on constant strings.
 - Honor ``limit(0)`` in ``values()`` and ``values_list()``. (#2369)
 - Apply synchronous and asynchronous primary key defaults in ``Model.clone()``. (#2371)
 - Keep custom ``Prefetch`` lists independent when cloning querysets. (#2373)

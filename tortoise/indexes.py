@@ -74,9 +74,9 @@ class Index:
         # This function is required by aerich
         return schema_generator._get_index_sql(
             model,
-            self.field_names,
+            schema_generator._resolve_fields_to_columns(model, self.field_names),
             safe,
-            index_name=self.name,
+            index_name=self.index_name(schema_generator, model),
             index_type=self.INDEX_TYPE,
             extra=self.extra,
         )
