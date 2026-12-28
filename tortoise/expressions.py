@@ -14,6 +14,7 @@ from pypika_tortoise.terms import ArithmeticExpression, Criterion, Term, ValueWr
 from pypika_tortoise.terms import Function as PypikaFunction
 from pypika_tortoise.utils import format_alias_sql
 
+from tortoise.contrib.postgres.fields import TSVectorField
 from tortoise.exceptions import FieldError, OperationalError
 from tortoise.fields.base import Field
 from tortoise.fields.data import JSONField, TimeDeltaField
@@ -361,6 +362,10 @@ class Q:
             annotation_info = ResolveResult(term=annotation)
         else:
             annotation_info = annotation.resolve(resolve_context)
+        output_field = annotation_info.output_field  # type:ignore
+        if "is_tsvector" in having_info and isinstance(output_field, TSVectorField):
+            # The annotation is already a tsvector, so ``__search`` must not vectorize it again
+            having_info = {**having_info, "is_tsvector": True}
 
         operator = having_info["operator"]
         overridden_operator = (

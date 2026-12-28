@@ -198,6 +198,22 @@ async def test_search_lookup_text_searchquery(db_postgres):
     )
 
 
+@requireCapability(dialect="postgres")
+@pytest.mark.asyncio
+async def test_search_lookup_search_vector_annotation(db_postgres):
+    """Test search lookup on an annotated SearchVector."""
+    fat_cat = await TextFields.create(text="fat cat")
+    await TextFields.create(text="thin rat")
+    queryset = TextFields.annotate(search=SearchVector("text")).filter(search__search="cat")
+    assert_sql(
+        connections.get("models"),
+        queryset.values("id").sql(),
+        'SELECT "id" "id" FROM "textfields" WHERE TO_TSVECTOR("text") @@ PLAINTO_TSQUERY(%s)',
+        'SELECT "id" "id" FROM "textfields" WHERE TO_TSVECTOR("text") @@ PLAINTO_TSQUERY($1)',
+    )
+    assert await queryset.values_list("id", flat=True) == [fat_cat.id]
+
+
 # =============================================================================
 # TestPostgresSearchLookupTSVector - uses TSVector models (IsolatedTestCase equivalent)
 # =============================================================================
