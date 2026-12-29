@@ -229,7 +229,9 @@ class MySQLSchemaEditor(MySQLQuotingMixin, BaseSchemaEditor):
         table = self._qualify_table_name(model._meta.db_table, model._meta.schema)
         fields_sql = ", ".join([self.quote(f) for f in index.field_names])
         index_type = f"{index.INDEX_TYPE} " if index.INDEX_TYPE else ""
-        await self._run_sql(f"CREATE {index_type}INDEX `{index_name}` ON {table} ({fields_sql});")
+        await self._run_sql(
+            f"CREATE {index_type}INDEX `{index_name}` ON {table} ({fields_sql}){index.extra};"
+        )
 
     async def _create_missing_fk_index(self, model: type[Model], field_names: list[str]) -> None:
         """Create a simple index on a FK column if dropping the only index that covers it.

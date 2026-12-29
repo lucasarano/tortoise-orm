@@ -8,6 +8,7 @@ from tests.utils.fake_client import FakeClient
 from tortoise import fields
 from tortoise.backends.base.schema_generator import BaseSchemaGenerator
 from tortoise.backends.base_postgres.schema_generator import BasePostgresSchemaGenerator
+from tortoise.contrib.mysql.indexes import FullTextIndex
 from tortoise.contrib.postgres.fields import TSVectorField
 from tortoise.contrib.postgres.indexes import GinIndex
 from tortoise.indexes import Index
@@ -524,6 +525,29 @@ async def test_mysql_create_model_uses_named_unique_key() -> None:
     sql = client.executed[0]
     assert "UNIQUE KEY `unique_like` (`types`, `user_id`, `art_id`)" in sql
     assert "CONSTRAINT `chk_score_positive` CHECK (score >= 0)" in sql
+
+
+@pytest.mark.asyncio
+async def test_mysql_add_index_keeps_fulltext_parser() -> None:
+    class Article(Model):
+        id = fields.IntField(pk=True)
+        body = fields.TextField()
+
+        class Meta:
+            table = "article"
+            app = "models"
+            indexes = [FullTextIndex(fields=("body",), parser_name="ngram")]
+
+    client = FakeClient("mysql")
+    editor = MySQLSchemaEditor(client)
+
+    index = cast(Index, Article._meta.indexes[0])
+    await editor.add_index(Article, index)
+
+    expected_name = editor._generate_index_name("idx", Article, ["body"])
+    assert client.executed == [
+        f"CREATE FULLTEXT INDEX `{expected_name}` ON `article` (`body`) WITH PARSER ngram;"
+    ]
 
 
 @pytest.mark.asyncio

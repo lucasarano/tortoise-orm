@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from tortoise import fields
+from tortoise.contrib.mysql.indexes import FullTextIndex
 from tortoise.indexes import Index, PartialIndex
 from tortoise.migrations.constraints import UniqueConstraint
 from tortoise.migrations.operations import (
@@ -218,6 +219,24 @@ def test_writer_handles_tuple_indexes_in_options(tmp_path: Path, monkeypatch) ->
     content = writer.as_string()
     assert "Index(fields=['user_id', 'revoked_at'])" in content
     assert "from tortoise.indexes import Index" in content
+
+
+def test_writer_keeps_fulltext_index_parser(tmp_path: Path, monkeypatch) -> None:
+    index = FullTextIndex(fields=("body",), parser_name="ngram")
+    _, args, kwargs = index.deconstruct()
+    assert FullTextIndex(*args, **kwargs) == index
+
+    module_path = _prepare_migration_package(tmp_path, "app")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    writer = MigrationWriter(
+        "0002_fulltext",
+        "app",
+        [AddIndex("Article", index)],
+        migrations_module=module_path,
+    )
+    content = writer.as_string()
+    assert "index=FullTextIndex(fields=['body'], parser_name='ngram')" in content
+    assert "from tortoise.contrib.mysql.indexes import FullTextIndex" in content
 
 
 def test_writer_renders_fk_field(tmp_path: Path, monkeypatch) -> None:

@@ -12,6 +12,7 @@ Unreleased
 
 Fixed
 ^^^^^
+- MySQL ``FullTextIndex`` no longer loses its ``parser_name`` in migrations. Migration files left it out and ``AddIndex`` didn't emit ``WITH PARSER``, so the index was created without the parser and every ``makemigrations`` wrote a new migration that removed and re-added it.
 - ``QuerySet.contains()`` now respects ``limit()`` and ``offset()``, returning ``False`` for objects outside the selected rows. (#2523)
 - ``.only()`` with fields of a related model no longer returns ``None`` for an existing related object when the selected values are ``False``, ``0`` or ``""``, and no longer raises ``IndexError`` when it also names an annotation. (#2544)
 - Reject NaN values and bounds in ``MinValueValidator`` and ``MaxValueValidator``. (#2367)
