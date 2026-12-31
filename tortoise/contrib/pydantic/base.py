@@ -25,7 +25,8 @@ def _get_fetch_fields(pydantic_class: type[PydanticModel], model_class: type[Mod
     :return: The list of fields to be fetched
     """
     fetch_fields = []
-    for field_name, field_type in pydantic_class.__annotations__.items():
+    for field_name, field_info in pydantic_class.model_fields.items():
+        field_type = field_info.annotation
         origin = cast(Any, get_origin(field_type))
         if origin is list:
             args = get_args(field_type)

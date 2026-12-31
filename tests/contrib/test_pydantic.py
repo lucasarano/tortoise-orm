@@ -1239,6 +1239,29 @@ async def test_event(db, pydantic_setup):
 
 
 @pytest.mark.asyncio
+async def test_event_subclass_fetches_relations(db, pydantic_setup) -> None:
+    Event_Pydantic = pydantic_setup["Event_Pydantic"]
+
+    class EventOut(Event_Pydantic):  # type: ignore[valid-type,misc]
+        note: str = ""
+
+        @field_validator("name")
+        @classmethod
+        def upper_name(cls, value: str) -> str:
+            return value.upper()
+
+    expected = (await Event_Pydantic.from_tortoise_orm(await Event.get(name="Test"))).model_dump()
+    expected.update(name="TEST", note="")
+
+    eventp = await EventOut.from_tortoise_orm(await Event.get(name="Test"))
+    assert eventp.model_dump() == expected
+    eventp = await EventOut.from_queryset_single(Event.get(name="Test"))
+    assert eventp.model_dump() == expected
+    eventps = await EventOut.from_queryset(Event.filter(name="Test"))
+    assert [e.model_dump() for e in eventps] == [expected]
+
+
+@pytest.mark.asyncio
 async def test_address(db, pydantic_setup):
     Address_Pydantic = pydantic_setup["Address_Pydantic"]
     event = pydantic_setup["event"]
